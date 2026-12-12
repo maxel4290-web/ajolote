@@ -10,7 +10,7 @@
   // ---------- Imágenes (si falta alguna, se usa el dibujo de respaldo) ----------
   const IMG = {};
   for (const [k, src] of Object.entries({ fondo: 'assets/fondo.jpg', arena: 'assets/arena.jpg',
-    columna: 'assets/columna.png', ajolote: 'assets/ajolote.png' })) {
+    columna: 'assets/columna.png', ajolote: 'assets/ajolote.png', festejo: 'assets/festejo.png' })) {
     const im = new Image(); im.onload = () => { IMG[k] = im; }; im.src = src;
   }
 
@@ -125,6 +125,7 @@
   const sfx = {
     swim: () => beep(320, 620, 0.12, 'sine', 0.18),
     point: () => { beep(880, 880, 0.07, 'triangle', 0.16); setTimeout(() => beep(1320, 1320, 0.1, 'triangle', 0.16), 70); },
+    fanfare: () => [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => setTimeout(() => beep(f, f, i > 5 ? 0.3 : 0.12, 'triangle', 0.18), i * 125)),
     ten: () => [660, 880, 1100, 1320].forEach((f, i) => setTimeout(() => beep(f, f, 0.1, 'triangle', 0.16), i * 70)),
     hit: () => { beep(220, 60, 0.3, 'sawtooth', 0.22); }
   };
@@ -147,7 +148,7 @@
     if (state === 'ready') { if (!fresh) startPlay(); }   // en la primera pantalla se empieza con los botones
     else if (state === 'play') { vy = FLAP; sfx.swim(); puff(); }
     else if (state === 'dead' && deadT > 0.6) { if (META) { if (attempt >= TRIES) newPlayer(); else attempt++; } reset(); }
-    else if (state === 'win' && winT > 1.5) { newPlayer(); reset(); }
+    else if (state === 'win' && winT > 2.5) { newPlayer(); reset(); }
   }
   for (const [id, fn] of [['btnPlay', startPlay], ['btnPrac', startPractice]])
     $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); });
@@ -161,10 +162,11 @@
     for (let i = 0; i < 4; i++) parts.push({ x: PX - 22, y: y + (Math.random() - 0.5) * 10, vx: -40 - Math.random() * 50,
       vy: -20 - Math.random() * 40, life: 0.7, max: 0.7, r: 2 + Math.random() * 3, col: '' });
   }
+  const CONF = ['#e8323c', '#ffd166', '#2fbf71', '#fff', '#ff8fc0'];
   function win() {
-    state = 'win'; winT = 0; sfx.ten(); setTimeout(sfx.ten, 350);
+    state = 'win'; winT = 0; sfx.fanfare();
     if (navigator.vibrate) navigator.vibrate([60, 40, 60, 40, 160]);
-    const cols = ['#ff5d8f', '#ffd166', '#3ddbb4', '#7ab8ff', '#fff'];
+    const cols = CONF;
     for (let i = 0; i < 140; i++) parts.push({ x: Math.random() * W, y: -10 - Math.random() * 200, vx: (Math.random() - 0.5) * 80,
       vy: 120 + Math.random() * 160, life: 5, max: 5, r: 3 + Math.random() * 4, col: cols[i % 5], rot: Math.random() * 6 });
     if (score > best) { best = score; try { localStorage.setItem('ajolote.best', String(best)); } catch (e) {} }
@@ -194,7 +196,8 @@
     sway += ((state === 'play' && !practice && lvNow >= 1 ? (lvNow >= 3 ? 0.032 : 0.02) : 0) - sway) * Math.min(1, dt * 2);
     const dk = state !== 'ready' && state !== 'win' && score >= TH[2] ? 1 : 0;
     dark += (dk - dark) * Math.min(1, dt * 1.5);
-    if (state === 'win') { winT += dt; y += (H * 0.42 + Math.sin(t * 3) * 8 - y) * Math.min(1, dt * 4); vy = 0; return; }
+    if (state === 'win') { winT += dt;
+      if (Math.random() < 0.3) parts.push({ x: Math.random() * W, y: -10, vx: (Math.random() - 0.5) * 80, vy: 120 + Math.random() * 160, life: 5, max: 5, r: 3 + Math.random() * 4, col: CONF[Math.floor(Math.random() * 5)], rot: Math.random() * 6 }); y += (H * 0.42 + Math.sin(t * 3) * 8 - y) * Math.min(1, dt * 4); vy = 0; return; }
 
     if (state === 'ready') { y = H * (fresh ? 0.27 : 0.45) + Math.sin(t * 3) * 8; scroll += 60 * dt; return; }
 
@@ -314,7 +317,7 @@
   }
 
   // columna.png: estalagmita con la punta arriba. La punta (CAP) no se estira; el cuerpo se repite en espejo.
-  const COL_W = 76, CAP = 0.17, COL_LEN = 1000;
+  const COL_W = 90, CAP = 0.17, COL_LEN = 1000;
   let colCv = null; // la columna completa se arma una sola vez
   function buildColumn(im) {
     const c = document.createElement('canvas'), q = 2; c.width = COL_W * q; c.height = COL_LEN * q;
@@ -370,7 +373,7 @@
   function drawFish() {
     for (const f of fish) {
       ctx.save(); ctx.translate(f.x, f.y + Math.sin(t * 1.3 + f.sz) * 6); ctx.scale(f.dir, 1);
-      ctx.fillStyle = 'rgba(14,6,48,0.5)'; oval(0, 0, f.sz, f.sz * 0.42);
+      ctx.fillStyle = 'rgba(3,22,42,0.5)'; oval(0, 0, f.sz, f.sz * 0.42);
       ctx.beginPath(); ctx.moveTo(-f.sz * 0.8, 0); ctx.lineTo(-f.sz * 1.5, -f.sz * 0.45 + Math.sin(t * 8 + f.sz) * 2); ctx.lineTo(-f.sz * 1.5, f.sz * 0.45); ctx.fill();
       ctx.fillStyle = 'rgba(120,255,240,0.8)'; circle(f.sz * 0.55, -f.sz * 0.08, 1.6);
       ctx.restore();
@@ -378,8 +381,9 @@
   }
   const petalCv = document.createElement('canvas'); petalCv.width = petalCv.height = 48;
   { const x = petalCv.getContext('2d'), g = x.createRadialGradient(24, 24, 2, 24, 24, 24);
-    g.addColorStop(0, 'rgba(255,160,40,0.55)'); g.addColorStop(1, 'rgba(255,150,30,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 48, 48); x.fillStyle = '#ffb030'; x.beginPath(); x.ellipse(24, 24, 9, 4.4, 0, 0, 6.2832); x.fill(); }
+    g.addColorStop(0, 'rgba(255,255,255,0.6)'); g.addColorStop(1, 'rgba(210,235,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 48, 48); x.strokeStyle = '#fff'; x.lineWidth = 2.4; x.lineCap = 'round'; // copo de nieve
+    for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; x.beginPath(); x.moveTo(24 - Math.cos(a) * 10, 24 - Math.sin(a) * 10); x.lineTo(24 + Math.cos(a) * 10, 24 + Math.sin(a) * 10); x.stroke(); } }
   function drawFront() {
     // pétalos que cruzan rápido por delante
     for (const q of petals) {
@@ -389,7 +393,7 @@
     }
     // hojas oscuras en primer plano (tapan un instante)
     if ((levelOf(score) >= 1 && !practice) || (state === 'ready' && !fresh)) {
-      ctx.fillStyle = 'rgba(10,4,34,0.62)';
+      ctx.fillStyle = 'rgba(3,20,38,0.62)';
       for (const l of leaves) {
         const y0 = l.top ? -6 : H - FLOOR + 6, d = l.top ? 1 : -1, sw = Math.sin(t * 1.5 + l.w) * 10;
         for (let k = -1; k <= 1; k++) {
@@ -415,7 +419,7 @@
     if (!curDir || state !== 'play') return;
     const warn = curWarn > 0, cx = W / 2, cy = 158, w = 178, h = 50, up = curDir < 0;
     const col = up ? '120,255,225' : '255,190,90';
-    ctx.fillStyle = 'rgba(22,10,62,0.78)'; rrect(cx - w / 2, cy - h / 2, w, h, 25); ctx.fill();
+    ctx.fillStyle = 'rgba(6,24,50,0.84)'; rrect(cx - w / 2, cy - h / 2, w, h, 25); ctx.fill();
     ctx.strokeStyle = `rgba(${col},0.95)`; ctx.lineWidth = 2; ctx.stroke();
     // flecha
     const ax = cx - w / 2 + 28, bob = Math.sin(t * 12) * 3 * (up ? -1 : 1), d = up ? -1 : 1;
@@ -426,7 +430,10 @@
     ctx.fillStyle = '#fff'; ctx.fillText(up ? 'TE SUBE' : 'TE BAJA', cx - w / 2 + 50, cy - 7);
     // cuenta o «ya»
     ctx.textAlign = 'center'; ctx.font = '800 26px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
-    ctx.fillStyle = `rgb(${col})`; ctx.fillText(warn ? String(Math.max(1, Math.ceil(curWarn / (WARN / 3)))) : '¡YA!', cx + w / 2 - 34, cy + 1);
+    ctx.fillStyle = `rgb(${col})`;
+    if (warn) { ctx.fillText(String(Math.max(1, Math.ceil(curWarn / (WARN / 3)))), cx + w / 2 - 24, cy + 1);
+      ctx.font = '700 13px ui-rounded, "SF Pro Rounded", system-ui, sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText('en', cx + w / 2 - 47, cy + 3); }
+    else ctx.fillText('¡YA!', cx + w / 2 - 34, cy + 1);
     // barra: se vacía hasta que empieza; luego muestra lo que dura
     const k = warn ? curWarn / WARN : 1 - Math.min(1, curT / 1.1), bw = 78;
     ctx.fillStyle = 'rgba(255,255,255,0.22)'; rrect(cx - w / 2 + 50, cy + 7, bw, 5, 2.5); ctx.fill();
@@ -438,7 +445,7 @@
     if (IMG.arena) {
       mirrorStrip(IMG.arena, scroll + lead, y0 - 6, FLOOR + 6);
       const g = ctx.createLinearGradient(0, y0 - 6, 0, y0 + 12);
-      g.addColorStop(0, 'rgba(20,8,45,0.7)'); g.addColorStop(1, 'rgba(20,8,45,0)');
+      g.addColorStop(0, 'rgba(4,20,40,0.7)'); g.addColorStop(1, 'rgba(4,20,40,0)');
       ctx.fillStyle = g; ctx.fillRect(0, y0 - 6, W, 18);
       return;
     }
@@ -527,7 +534,7 @@
     stage.classList.toggle('reto', META > 0);
     if (META) $('retoTxt').textContent = 'Intento ' + attempt + ' de ' + TRIES + ' · Meta ' + META;
     if (state === 'ready') $('bestHint').textContent = META ? 'Llega a ' + META + (PREMIO ? ' y gana $' + PREMIO : '') : (best > 0 ? 'Mejor: ' + best : '');
-    if (state === 'win') $('winTxt').textContent = PREMIO ? '¡Ganaste $' + PREMIO + '!' : '¡Ganaste!';
+    if (state === 'win') { $('winTxt').textContent = '¡Felicidades!'; $('winPrize').textContent = PREMIO ? 'Ganaste $' + PREMIO : '¡Lo lograste!'; }
     if (state === 'dead') {
       $('oScore').textContent = score;
       stage.classList.toggle('record', newBest && !META);
@@ -536,6 +543,38 @@
       $('oBestLbl').textContent = META ? 'Meta' : 'Mejor'; $('oBest').textContent = META ? META : best;
       $('again').textContent = META && left <= 0 ? 'Toca: siguiente jugador' : 'Toca para reintentar';
     }
+  }
+
+  // Festejo al ganar: ajolote brincando, rayos de luz y estrellas
+  function star(x, yy, r, a) {
+    ctx.save(); ctx.translate(x, yy); ctx.rotate(a); ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.38 : r, an = i * Math.PI / 4; ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  function drawWin() {
+    const k = Math.min(1, winT / 0.4), cx = W / 2, cy = H * 0.64;
+    ctx.fillStyle = `rgba(2,12,30,${0.5 * k})`; ctx.fillRect(-20, -20, W + 40, H + 40);
+    // rayos que giran
+    ctx.save(); ctx.translate(cx, cy - 20); ctx.rotate(winT * 0.5);
+    for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.fillStyle = `rgba(255,220,120,${(i % 2 ? 0.16 : 0.09) * k})`;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-52, -420); ctx.lineTo(52, -420); ctx.fill(); }
+    ctx.restore();
+    const g = ctx.createRadialGradient(cx, cy - 20, 10, cx, cy - 20, 170);
+    g.addColorStop(0, `rgba(255,235,170,${0.5 * k})`); g.addColorStop(1, 'rgba(255,235,170,0)'); ctx.fillStyle = g; ctx.fillRect(cx - 180, cy - 200, 360, 360);
+    // estrellas alrededor
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.698 + winT * 0.9, rr = 118 + Math.sin(winT * 2 + i) * 14, tw = 0.5 + 0.5 * Math.sin(winT * 6 + i * 2.1);
+      ctx.fillStyle = `rgba(255,${215 + 40 * tw},${130 + 120 * tw},${k * (0.55 + 0.45 * tw)})`;
+      star(cx + Math.cos(a) * rr * k, cy - 20 + Math.sin(a) * rr * 0.92 * k, (5 + (i % 3) * 3) * (0.7 + 0.5 * tw), winT * 2 + i);
+    }
+    const im = IMG.festejo; if (!im) return;
+    // entra con rebote y luego brinca
+    const e = Math.min(1, winT / 0.55), c1 = 1.70158, c3 = c1 + 1, pop = 1 + c3 * Math.pow(e - 1, 3) + c1 * Math.pow(e - 1, 2);
+    const ph = Math.max(0, winT - 0.55) * 5.4, jump = Math.abs(Math.sin(ph)) * 30, sq = 1 + 0.08 * Math.cos(ph * 2);
+    const h = 215 * pop, w = h * im.width / im.height;
+    ctx.fillStyle = `rgba(0,10,30,${0.35 * k})`; oval(cx, cy + 92, 62 - jump * 0.6, 9 - jump * 0.1);
+    ctx.save(); ctx.translate(cx, cy + 95 - jump); ctx.rotate(Math.sin(ph) * 0.07); ctx.scale(2 - sq, sq);
+    ctx.drawImage(im, -w / 2, -h, w, h); ctx.restore();
   }
 
   let lead = 0, yDraw = 0; // lo que sobra del paso fijo se adelanta al dibujar: movimiento parejo
@@ -557,8 +596,9 @@
       g.addColorStop(0, 'rgba(0,6,16,0)'); g.addColorStop(1, `rgba(0,6,16,${0.86 * dark})`);
       ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
     }
-    drawAxolotl(PX, yDraw, rot, state === 'dead');
+    if (state !== 'win') drawAxolotl(PX, yDraw, rot, state === 'dead');
     drawFront();
+    if (state === 'win') drawWin();
     for (const q of parts) {
       if (q.col) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot + t * 5); ctx.fillStyle = q.col; ctx.fillRect(-q.r, -q.r * 0.6, q.r * 2, q.r * 1.2); ctx.restore(); }
       else { ctx.strokeStyle = `rgba(255,255,255,${q.life / q.max * 0.7})`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.2832); ctx.stroke(); }
