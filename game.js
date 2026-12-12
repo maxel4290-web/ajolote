@@ -40,7 +40,8 @@
   const TRIES = Math.max(1, parseInt(Q.get('intentos') || '3', 10) || 3);
   const PREMIO = Q.get('premio') || '';
   const START = META ? 0 : Math.max(0, parseInt(Q.get('inicio') || '0', 10) || 0); // para ensayar un nivel
-  let attempt = 1, winT = 0, dark = 0, curDir = 0, curT = 0, curWait = 3, curEnv = 0, sway = 0;
+  const WARN = 1.5; // segundos de aviso antes de cada corriente
+  let attempt = 1, winT = 0, dark = 0, curDir = 0, curT = 0, curWait = 3, curEnv = 0, curWarn = 0, curTick = 0, sway = 0;
   const parts = [];
 
   function resize() {
@@ -71,7 +72,7 @@
 
   function reset() {
     y = H * 0.45; vy = 0; score = START; pillars = []; newBest = false; dark = 0; parts.length = 0;
-    curDir = 0; curEnv = 0; curWait = 2.5;
+    curDir = 0; curEnv = 0; curWarn = 0; curWait = 2.5;
     state = 'ready';
   }
   reset();
@@ -177,10 +178,14 @@
 
     // corrientes: empujones hacia arriba o abajo desde el nivel 3
     if (state === 'play' && levelOf(score) >= 2) {
-      if (curDir === 0) { curWait -= dt; if (curWait <= 0) { curDir = Math.random() < 0.5 ? -1 : 1; curT = 0; } }
+      if (curDir === 0) { curWait -= dt; if (curWait <= 0) { curDir = Math.random() < 0.5 ? -1 : 1; curT = 0; curWarn = WARN; curTick = 4; } }
+      else if (curWarn > 0) { // aviso con cuenta 3-2-1 antes de que empuje
+        curWarn -= dt; const n = Math.ceil(curWarn / (WARN / 3));
+        if (n !== curTick && n > 0) { curTick = n; beep(curDir < 0 ? 700 : 420, curDir < 0 ? 700 : 420, 0.06, 'square', 0.08); }
+      }
       else { curT += dt; curEnv = Math.sin(Math.PI * Math.min(1, curT / 1.1)); vy += curDir * 520 * curEnv * dt;
         if (curT >= 1.1) { curDir = 0; curEnv = 0; curWait = 1.8 + Math.random() * 2.4; } }
-    } else { curDir = 0; curEnv = 0; }
+    } else { curDir = 0; curEnv = 0; curWarn = 0; }
     vy = Math.max(-520, Math.min(MAX_FALL, vy + GRAVITY * dt));
     y += vy * dt;
     const ground = H - FLOOR - R;
@@ -372,13 +377,37 @@
       }
     }
     // rayas de la corriente
-    if (curEnv > 0.02) {
-      ctx.strokeStyle = `rgba(160,255,245,${0.5 * curEnv})`; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    const env = curWarn > 0 ? 0.16 : curEnv;
+    if (curDir && env > 0.02) {
+      ctx.strokeStyle = `rgba(160,255,245,${0.5 * env})`; ctx.lineWidth = 2; ctx.lineCap = 'round';
       for (let i = 0; i < 18; i++) {
-        const x = (i * 53 + 17) % W, yy = (((i * 97 + curDir * t * 620) % H) + H) % H;
+        const x = (i * 53 + 17) % W, yy = (((i * 97 + curDir * t * (curWarn > 0 ? 160 : 620)) % H) + H) % H;
         line(x, yy, x, yy + curDir * 34);
       }
     }
+  }
+
+  // Letrero de corriente: hacia dónde va y en cuánto empieza
+  function drawCurrentSign() {
+    if (!curDir || state !== 'play') return;
+    const warn = curWarn > 0, cx = W / 2, cy = 158, w = 178, h = 50, up = curDir < 0;
+    const col = up ? '120,255,225' : '255,190,90';
+    ctx.fillStyle = 'rgba(22,10,62,0.78)'; rrect(cx - w / 2, cy - h / 2, w, h, 25); ctx.fill();
+    ctx.strokeStyle = `rgba(${col},0.95)`; ctx.lineWidth = 2; ctx.stroke();
+    // flecha
+    const ax = cx - w / 2 + 28, bob = Math.sin(t * 12) * 3 * (up ? -1 : 1), d = up ? -1 : 1;
+    ctx.fillStyle = `rgb(${col})`; ctx.beginPath();
+    ctx.moveTo(ax, cy + bob + d * 13); ctx.lineTo(ax - 12, cy + bob - d * 3); ctx.lineTo(ax - 5, cy + bob - d * 3);
+    ctx.lineTo(ax - 5, cy + bob - d * 13); ctx.lineTo(ax + 5, cy + bob - d * 13); ctx.lineTo(ax + 5, cy + bob - d * 3); ctx.lineTo(ax + 12, cy + bob - d * 3); ctx.fill();
+    ctx.font = '800 14px ui-rounded, "SF Pro Rounded", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff'; ctx.fillText(up ? 'TE SUBE' : 'TE BAJA', cx - w / 2 + 50, cy - 7);
+    // cuenta o «ya»
+    ctx.textAlign = 'center'; ctx.font = '800 26px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+    ctx.fillStyle = `rgb(${col})`; ctx.fillText(warn ? String(Math.max(1, Math.ceil(curWarn / (WARN / 3)))) : '¡YA!', cx + w / 2 - 34, cy + 1);
+    // barra: se vacía hasta que empieza; luego muestra lo que dura
+    const k = warn ? curWarn / WARN : 1 - Math.min(1, curT / 1.1), bw = 78;
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; rrect(cx - w / 2 + 50, cy + 7, bw, 5, 2.5); ctx.fill();
+    ctx.fillStyle = `rgb(${col})`; rrect(cx - w / 2 + 50, cy + 7, Math.max(5, bw * k), 5, 2.5); ctx.fill();
   }
 
   function drawFloor() {
@@ -507,6 +536,8 @@
       if (q.col) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot + t * 5); ctx.fillStyle = q.col; ctx.fillRect(-q.r, -q.r * 0.6, q.r * 2, q.r * 1.2); ctx.restore(); }
       else { ctx.strokeStyle = `rgba(255,255,255,${q.life / q.max * 0.7})`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.2832); ctx.stroke(); }
     }
+    ctx.setTransform(scale, 0, 0, scale, 0, 0); // el letrero no se mece con la cámara
+    drawCurrentSign();
     syncUI();
     if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.8})`; ctx.fillRect(-20, -20, W + 40, H + 40); }
   }
@@ -526,5 +557,5 @@
 
   // Sólo para pruebas en desarrollo
   window.__ajolote = { get state() { return state; }, get score() { return score; }, get y() { return y; },
-    get pillars() { return pillars; }, get attempt() { return attempt; }, get cur() { return curDir; }, tap, PX, get H() { return H; } };
+    get pillars() { return pillars; }, get attempt() { return attempt; }, get cur() { return curDir; }, get warn() { return curWarn; }, tap, PX, get H() { return H; } };
 })();
