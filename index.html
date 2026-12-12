@@ -84,6 +84,41 @@
   #winCard h2 { margin: 0 0 calc(var(--u) * 8); font-size: calc(var(--u) * 34); font-weight: 800; }
   #winCard small { font-size: calc(var(--u) * 14); font-weight: 600; opacity: .9; }
   #stage[data-state="win"] #win { opacity: 1; transform: none; }
+  /* ---------- Primera pantalla: explicación y botones ---------- */
+  #intro { top: 31%; }
+  #guide { width: calc(var(--u) * 304); padding: calc(var(--u) * 14) calc(var(--u) * 14) calc(var(--u) * 12); border-radius: calc(var(--u) * 28);
+           box-sizing: border-box; background: linear-gradient(135deg, rgba(60,35,130,.62), rgba(30,15,80,.55)); }
+  #guide h3 { margin: 0 0 calc(var(--u) * 8); font-size: calc(var(--u) * 18); font-weight: 800; text-align: center; }
+  #guide .row { display: flex; align-items: center; gap: calc(var(--u) * 10); margin-top: calc(var(--u) * 8); }
+  #guide p { margin: 0; flex: 1; font-size: calc(var(--u) * 13.5); font-weight: 500; line-height: 1.25; }
+  #guide > small { display: block; margin-top: calc(var(--u) * 10); text-align: center; font-size: calc(var(--u) * 12); opacity: .85; }
+  .ico, .sign { flex: 0 0 calc(var(--u) * 104); box-sizing: border-box; }
+  .tapi { height: calc(var(--u) * 30); position: relative; }
+  .tapi::before { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 12); height: calc(var(--u) * 12); margin: calc(var(--u) * -6);
+                  border-radius: 50%; background: #fff; box-shadow: 0 0 0 calc(var(--u) * 6) rgba(255,255,255,.25), 0 0 0 calc(var(--u) * 12) rgba(255,255,255,.12); }
+  .sign { display: flex; align-items: center; gap: calc(var(--u) * 5); height: calc(var(--u) * 30); padding: 0 calc(var(--u) * 8);
+          border-radius: calc(var(--u) * 15); background: rgba(22,10,62,.85); border: calc(var(--u) * 1.5) solid; font-size: calc(var(--u) * 10.5); font-weight: 800; }
+  .sign u { margin-left: auto; text-decoration: none; font-size: calc(var(--u) * 15); }
+  .sign i { width: 0; height: 0; border-left: calc(var(--u) * 6) solid transparent; border-right: calc(var(--u) * 6) solid transparent; }
+  .sign.up { border-color: #78ffe1; } .sign.up u { color: #78ffe1; } .sign.up i { border-bottom: calc(var(--u) * 9) solid #78ffe1; }
+  .sign.down { border-color: #ffbe5a; } .sign.down u { color: #ffbe5a; } .sign.down i { border-top: calc(var(--u) * 9) solid #ffbe5a; }
+  .btn { margin-top: calc(var(--u) * 12); width: calc(var(--u) * 304); box-sizing: border-box; text-align: center; border-radius: calc(var(--u) * 26);
+         cursor: pointer; display: flex; flex-direction: column; align-items: center; }
+  #btnPlay { padding: calc(var(--u) * 13) 0; font-size: calc(var(--u) * 21); font-weight: 800;
+             background: linear-gradient(135deg, rgba(255,120,190,.75), rgba(255,170,60,.7)); }
+  #btnPrac { padding: calc(var(--u) * 9) 0; font-size: calc(var(--u) * 15); font-weight: 700; margin-top: calc(var(--u) * 9); }
+  #btnPrac small { font-size: calc(var(--u) * 11); font-weight: 500; opacity: .85; }
+  #stage.pracUsed #btnPrac { opacity: .45; }
+  #goal { margin-top: calc(var(--u) * 10); font-size: calc(var(--u) * 14); font-weight: 700; text-shadow: 0 1px 6px rgba(0,10,40,.8); }
+  #stage[data-state="ready"].fresh #intro { opacity: 1; }
+  #stage[data-state="ready"].fresh #intro .btn { pointer-events: auto; }
+  #stage.fresh #hint { display: none; }
+  #stage.fresh #start { top: 10.5%; }
+  #stage.fresh #start h1 { font-size: calc(var(--u) * 36); padding: calc(var(--u) * 6) calc(var(--u) * 26); }
+  #pracHud { top: calc(var(--u) * 44); }
+  #pracHud span { padding: calc(var(--u) * 7) calc(var(--u) * 20); border-radius: calc(var(--u) * 22); font-size: calc(var(--u) * 16); font-weight: 700; }
+  #stage[data-state="play"].practice #pracHud { opacity: 1; }
+  #stage[data-state="play"].practice #hud { opacity: 0; }
   #stage[data-state="ready"].reto #hud, #stage[data-state="dead"] #hud { opacity: 1; }
   #stage[data-state="ready"] #score { display: none; }
   #stage[data-state="ready"] #start, #stage[data-state="ready"] #hint { opacity: 1; }
@@ -99,6 +134,19 @@
   <div class="ui" id="banner"><p class="glass"></p></div>
   <div class="ui" id="win"><div class="glass" id="winCard"><h2 id="winTxt">¡Ganaste!</h2><small>Toca: siguiente jugador</small></div></div>
   <div class="ui" id="start"><h1 class="glass">AJOLOTE</h1></div>
+  <div class="ui" id="intro">
+    <div class="glass" id="guide">
+      <h3>Cómo se juega</h3>
+      <div class="row"><span class="ico tapi"></span><p><b>Toca</b> para subir. Si sueltas, baja.</p></div>
+      <div class="row"><span class="sign up"><i></i>TE SUBE<u>3</u></span><p>Viene corriente hacia arriba: <b>toca menos</b>.</p></div>
+      <div class="row"><span class="sign down"><i></i>TE BAJA<u>3</u></span><p>Viene corriente hacia abajo: <b>toca más rápido</b>.</p></div>
+      <small>La cuenta 3-2-1 te avisa antes de que empiece.</small>
+    </div>
+    <div class="glass btn" id="btnPlay">Jugar</div>
+    <div class="glass btn" id="btnPrac">Practicar corrientes<small id="pracNote"></small></div>
+    <small id="goal"></small>
+  </div>
+  <div class="ui" id="pracHud"><span class="glass">Práctica · no cuenta</span></div>
   <div class="ui" id="hint"><p class="glass">Toca para nadar</p><small id="bestHint"></small></div>
   <div class="ui" id="over">
     <div class="glass" id="card">
@@ -112,6 +160,6 @@
     </div>
   </div>
 </div>
-<script src="game.js?v=5"></script>
+<script src="game.js?v=6"></script>
 </body>
 </html>

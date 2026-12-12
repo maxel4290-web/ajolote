@@ -40,6 +40,8 @@
   const TRIES = Math.max(1, parseInt(Q.get('intentos') || '3', 10) || 3);
   const PREMIO = Q.get('premio') || '';
   const START = META ? 0 : Math.max(0, parseInt(Q.get('inicio') || '0', 10) || 0); // para ensayar un nivel
+  let practice = false, pracUsed = false, fresh = true, pracCount = 0; // práctica de corrientes y pantalla de explicación
+  const curSpeed = () => practice ? 150 : speedAt(score);
   const WARN = 1.5; // segundos de aviso antes de cada corriente
   let attempt = 1, winT = 0, dark = 0, curDir = 0, curT = 0, curWait = 3, curEnv = 0, curWarn = 0, curTick = 0, sway = 0;
   const parts = [];
@@ -71,13 +73,18 @@
   }));
 
   function reset() {
-    y = H * 0.45; vy = 0; score = START; pillars = []; newBest = false; dark = 0; parts.length = 0;
+    y = H * (fresh ? 0.27 : 0.45); vy = 0; score = START; pillars = []; newBest = false; dark = 0; parts.length = 0;
     curDir = 0; curEnv = 0; curWarn = 0; curWait = 2.5;
     state = 'ready';
   }
   reset();
 
   function spawn(x) {
+    if (practice) { // práctica: huecos anchos y quietos, sólo para sentir la corriente
+      const mid = (H - FLOOR) / 2;
+      pillars.push({ x, gy: mid, base: mid + (Math.random() - 0.5) * 90, amp: 0, w: 0, ph: 0, trap: 0, trapK: 0, gap: 225, gap0: 225, gapAmp: 0, next: 280, passed: false, seed: 1 });
+      pillars[pillars.length - 1].gy = pillars[pillars.length - 1].base; return;
+    }
     const lv = levelOf(score + 1), gap = gapAt(score), sp = speedAt(score);
     const amp = lv === 0 ? 0 : lv === 1 ? 18 + Math.random() * 12 : 26 + Math.random() * 18;   // sube y baja
     const trap = lv >= 2 && Math.random() < (lv >= 4 ? 0.4 : 0.22) ? (Math.random() < 0.5 ? -1 : 1) * (32 + Math.random() * 14) : 0; // brinca al acercarse
@@ -123,16 +130,30 @@
   };
 
   // ---------- Entrada ----------
+  function startPlay() {
+    audio(); if (state !== 'ready') return;
+    fresh = false; practice = false; state = 'play'; pillars = []; spawn(W + 120); vy = FLAP; sfx.swim(); puff();
+  }
+  function startPractice() {
+    audio(); if (state !== 'ready' || pracUsed) return;
+    practice = true; pracCount = 0; state = 'play'; pillars = []; spawn(W + 160); vy = FLAP; curWait = 1.2; sfx.swim(); puff();
+  }
+  function endPractice() {
+    practice = false; pracUsed = META > 0; flash = 0.5; reset(); banner('Fin de la práctica');
+  }
+  function newPlayer() { attempt = 1; pracUsed = false; fresh = true; }
   function tap() {
     audio();
-    if (state === 'ready') { state = 'play'; pillars = []; spawn(W + 120); vy = FLAP; sfx.swim(); puff(); }
+    if (state === 'ready') { if (!fresh) startPlay(); }   // en la primera pantalla se empieza con los botones
     else if (state === 'play') { vy = FLAP; sfx.swim(); puff(); }
-    else if (state === 'dead' && deadT > 0.6) { if (META) attempt = attempt >= TRIES ? 1 : attempt + 1; reset(); }
-    else if (state === 'win' && winT > 1.5) { attempt = 1; reset(); }
+    else if (state === 'dead' && deadT > 0.6) { if (META) { if (attempt >= TRIES) newPlayer(); else attempt++; } reset(); }
+    else if (state === 'win' && winT > 1.5) { newPlayer(); reset(); }
   }
+  for (const [id, fn] of [['btnPlay', startPlay], ['btnPrac', startPractice]])
+    $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); });
   cv.addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
   window.addEventListener('keydown', e => {
-    if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); if (!e.repeat) tap(); }
+    if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); if (!e.repeat) { if (state === 'ready' && fresh) startPlay(); else tap(); } }
   });
   document.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -149,6 +170,7 @@
     if (score > best) { best = score; try { localStorage.setItem('ajolote.best', String(best)); } catch (e) {} }
   }
   function die() {
+    if (practice) { sfx.hit(); endPractice(); return; }
     state = 'dead'; deadT = 0; flash = 1; shake = 0.35; vy = -220;
     sfx.hit();
     if (navigator.vibrate) navigator.vibrate(80);
@@ -165,26 +187,27 @@
       const q = parts[i]; q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt;
       if (q.life <= 0 || q.y > H + 20) parts.splice(i, 1);
     }
-    const lvNow = levelOf(score), moving = state === 'play' ? speedAt(score) : state === 'ready' ? 60 : 0;
+    const lvNow = levelOf(score), moving = state === 'play' ? curSpeed() : state === 'ready' ? 60 : 0;
     for (const q of petals) { q.x -= (moving * 1.35 * q.s + 12) * dt; q.y += Math.sin(t * 1.7 + q.ph) * 18 * dt + 9 * dt; if (q.x < -20) { q.x = W + 20 + Math.random() * 60; q.y = Math.random() * H; } if (q.y > H) q.y = 0; }
     for (const f of fish) { f.x += (f.dir * f.v - moving * 0.35) * dt; if (f.x < -60) { f.x = W + 60; f.y = 80 + Math.random() * (H - 260); } if (f.x > W + 80) f.x = -50; }
     for (const l of leaves) { l.x -= moving * 1.75 * dt; if (l.x < -140) { l.x = W + 60 + Math.random() * 260; l.top = Math.random() < 0.5; l.h = 70 + Math.random() * 80; } }
-    sway += ((state === 'play' && lvNow >= 1 ? (lvNow >= 3 ? 0.032 : 0.02) : 0) - sway) * Math.min(1, dt * 2);
+    sway += ((state === 'play' && !practice && lvNow >= 1 ? (lvNow >= 3 ? 0.032 : 0.02) : 0) - sway) * Math.min(1, dt * 2);
     const dk = state !== 'ready' && state !== 'win' && score >= TH[2] ? 1 : 0;
     dark += (dk - dark) * Math.min(1, dt * 1.5);
     if (state === 'win') { winT += dt; y += (H * 0.42 + Math.sin(t * 3) * 8 - y) * Math.min(1, dt * 4); vy = 0; return; }
 
-    if (state === 'ready') { y = H * 0.45 + Math.sin(t * 3) * 8; scroll += 60 * dt; return; }
+    if (state === 'ready') { y = H * (fresh ? 0.27 : 0.45) + Math.sin(t * 3) * 8; scroll += 60 * dt; return; }
 
     // corrientes: empujones hacia arriba o abajo desde el nivel 3
-    if (state === 'play' && levelOf(score) >= 2) {
+    if (state === 'play' && (practice || levelOf(score) >= 2)) {
       if (curDir === 0) { curWait -= dt; if (curWait <= 0) { curDir = Math.random() < 0.5 ? -1 : 1; curT = 0; curWarn = WARN; curTick = 4; } }
       else if (curWarn > 0) { // aviso con cuenta 3-2-1 antes de que empuje
         curWarn -= dt; const n = Math.ceil(curWarn / (WARN / 3));
         if (n !== curTick && n > 0) { curTick = n; beep(curDir < 0 ? 700 : 420, curDir < 0 ? 700 : 420, 0.06, 'square', 0.08); }
       }
       else { curT += dt; curEnv = Math.sin(Math.PI * Math.min(1, curT / 1.1)); vy += curDir * 520 * curEnv * dt;
-        if (curT >= 1.1) { curDir = 0; curEnv = 0; curWait = 1.8 + Math.random() * 2.4; } }
+        if (curT >= 1.1) { curDir = 0; curEnv = 0; curWait = practice ? 1.2 : 1.8 + Math.random() * 2.4;
+          if (practice && ++pracCount >= 3) { endPractice(); return; } } }
     } else { curDir = 0; curEnv = 0; curWarn = 0; }
     vy = Math.max(-520, Math.min(MAX_FALL, vy + GRAVITY * dt));
     y += vy * dt;
@@ -192,7 +215,7 @@
 
     if (state === 'dead') { deadT += dt; if (y > ground) { y = ground; vy = 0; } return; }
 
-    const sp = speedAt(score);
+    const sp = curSpeed();
     scroll += sp * dt;
     for (const p of pillars) {
       p.x -= sp * dt;
@@ -211,7 +234,7 @@
     const cx = PX + 4;
     for (const p of pillars) {
       if (!p.passed && p.x + PILLAR_W < cx - R) {
-        p.passed = true; score++;
+        p.passed = true; if (practice) continue; score++;
         (score % 10 === 0 ? sfx.ten : sfx.point)();
         const lv = levelOf(score);
         if (lv !== levelOf(score - 1)) banner(LEVELS[lv]);
@@ -365,7 +388,7 @@
       ctx.globalAlpha = a; ctx.drawImage(petalCv, -12 * q.s, -12 * q.s, 24 * q.s, 24 * q.s); ctx.restore();
     }
     // hojas oscuras en primer plano (tapan un instante)
-    if (levelOf(score) >= 1 || state === 'ready') {
+    if ((levelOf(score) >= 1 && !practice) || (state === 'ready' && !fresh)) {
       ctx.fillStyle = 'rgba(10,4,34,0.62)';
       for (const l of leaves) {
         const y0 = l.top ? -6 : H - FLOOR + 6, d = l.top ? 1 : -1, sw = Math.sin(t * 1.5 + l.w) * 10;
@@ -495,8 +518,12 @@
       el.classList.toggle('pop'); el.classList.toggle('pop2');
       if (META) $('bar').style.width = Math.min(100, score / META * 100) + '%';
     }
-    if (uiState === state) return;
-    uiState = state; stage.dataset.state = state;
+    const key = state + (fresh ? 'f' : '') + (practice ? 'p' : '') + (pracUsed ? 'u' : '') + attempt;
+    if (uiState === key) return;
+    uiState = key; stage.dataset.state = state;
+    stage.classList.toggle('fresh', fresh); stage.classList.toggle('practice', practice); stage.classList.toggle('pracUsed', pracUsed);
+    $('pracNote').textContent = pracUsed ? 'Práctica usada' : (META ? 'No gasta intentos · una vez' : 'No cuenta para tu récord');
+    $('goal').textContent = META ? 'Llega a ' + META + ' en ' + TRIES + ' intentos' + (PREMIO ? ' y gana $' + PREMIO : '') : '';
     stage.classList.toggle('reto', META > 0);
     if (META) $('retoTxt').textContent = 'Intento ' + attempt + ' de ' + TRIES + ' · Meta ' + META;
     if (state === 'ready') $('bestHint').textContent = META ? 'Llega a ' + META + (PREMIO ? ' y gana $' + PREMIO : '') : (best > 0 ? 'Mejor: ' + best : '');
@@ -513,7 +540,7 @@
 
   let lead = 0, yDraw = 0; // lo que sobra del paso fijo se adelanta al dibujar: movimiento parejo
   function draw() {
-    lead = state === 'play' ? speedAt(score) * acc : 0;
+    lead = state === 'play' ? curSpeed() * acc : 0;
     yDraw = state === 'play' ? y + vy * acc : y;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     if (shake > 0) ctx.translate((Math.random() - 0.5) * shake * 26, (Math.random() - 0.5) * shake * 26);
@@ -557,5 +584,5 @@
 
   // Sólo para pruebas en desarrollo
   window.__ajolote = { get state() { return state; }, get score() { return score; }, get y() { return y; },
-    get pillars() { return pillars; }, get attempt() { return attempt; }, get cur() { return curDir; }, get warn() { return curWarn; }, tap, PX, get H() { return H; } };
+    get pillars() { return pillars; }, get attempt() { return attempt; }, get cur() { return curDir; }, get warn() { return curWarn; }, tap, play: startPlay, practice: startPractice, get inPractice() { return practice; }, get fresh() { return fresh; }, PX, get H() { return H; } };
 })();
