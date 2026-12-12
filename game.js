@@ -39,6 +39,12 @@
   const META = Math.max(0, parseInt(Q.get('meta') || '0', 10) || 0);
   const TRIES = Math.max(1, parseInt(Q.get('intentos') || '3', 10) || 3);
   const PREMIO = Q.get('premio') || '';
+  // Doble o nada: al ganar puede plantarse o jugar otra ronda de una sola vida por más premio
+  const PNUM = parseInt(PREMIO, 10) || 0;
+  const DOBLE = META && PNUM ? Math.max(0, Q.has('doble') ? parseInt(Q.get('doble'), 10) || 0 : PNUM) : 0;
+  const META2 = Math.max(META + 1, parseInt(Q.get('meta2') || '0', 10) || META * 2);
+  let bonus = false, offer = false;
+  const goalNow = () => bonus ? META2 : META;
   const START = META ? 0 : Math.max(0, parseInt(Q.get('inicio') || '0', 10) || 0); // para ensayar un nivel
   let practice = false, pracUsed = false, fresh = true, pracCount = 0; // práctica de corrientes y pantalla de explicación
   const curSpeed = () => practice ? 150 : speedAt(score);
@@ -142,15 +148,20 @@
   function endPractice() {
     practice = false; pracUsed = META > 0; flash = 0.5; reset(); banner('Fin de la práctica');
   }
-  function newPlayer() { attempt = 1; pracUsed = false; fresh = true; }
+  function newPlayer() { attempt = 1; pracUsed = false; fresh = true; bonus = false; offer = false; }
+  function keepPrize() { if (state !== 'win' || !offer || winT < 1.2) return; audio(); offer = false; winT = 1.6; sfx.point(); }
+  function goDouble() { // misma dificultad, pero arranca limpio y con calma: sin columna encima
+    if (state !== 'win' || !offer || winT < 1.2) return;
+    audio(); offer = false; bonus = true; reset(); score = META; flash = 0.4; sfx.ten();
+  }
   function tap() {
     audio();
     if (state === 'ready') { if (!fresh) startPlay(); }   // en la primera pantalla se empieza con los botones
     else if (state === 'play') { vy = FLAP; sfx.swim(); puff(); }
-    else if (state === 'dead' && deadT > 0.6) { if (META) { if (attempt >= TRIES) newPlayer(); else attempt++; } reset(); }
-    else if (state === 'win' && winT > 2.5) { newPlayer(); reset(); }
+    else if (state === 'dead' && deadT > 0.6) { if (META) { if (bonus || attempt >= TRIES) newPlayer(); else attempt++; } reset(); }
+    else if (state === 'win' && winT > 2.5 && !offer) { newPlayer(); reset(); }
   }
-  for (const [id, fn] of [['btnPlay', startPlay], ['btnPrac', startPractice]])
+  for (const [id, fn] of [['btnPlay', startPlay], ['btnPrac', startPractice], ['btnGo', goDouble], ['btnKeep', keepPrize]])
     $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); });
   cv.addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
   window.addEventListener('keydown', e => {
@@ -164,7 +175,7 @@
   }
   const CONF = ['#e8323c', '#ffd166', '#2fbf71', '#fff', '#ff8fc0'];
   function win() {
-    state = 'win'; winT = 0; sfx.fanfare();
+    state = 'win'; winT = 0; sfx.fanfare(); offer = !bonus && DOBLE > 0;
     if (navigator.vibrate) navigator.vibrate([60, 40, 60, 40, 160]);
     const cols = CONF;
     for (let i = 0; i < 140; i++) parts.push({ x: Math.random() * W, y: -10 - Math.random() * 200, vx: (Math.random() - 0.5) * 80,
@@ -241,7 +252,7 @@
         (score % 10 === 0 ? sfx.ten : sfx.point)();
         const lv = levelOf(score);
         if (lv !== levelOf(score - 1)) banner(LEVELS[lv]);
-        if (META && score >= META) { win(); return; }
+        if (META && score >= goalNow()) { win(); return; }
       }
       const top = p.gy - p.gap / 2, bot = p.gy + p.gap / 2;
       if (hitRect(cx, y, p.x + 3, -50, PILLAR_W - 6, top + 50 - TIP) || hitRect(cx, y, p.x + 3, bot + TIP, PILLAR_W - 6, H)) { die(); return; }
@@ -523,25 +534,29 @@
     if (uiScore !== score) {
       uiScore = score; const el = $('score'); el.textContent = score;
       el.classList.toggle('pop'); el.classList.toggle('pop2');
-      if (META) $('bar').style.width = Math.min(100, score / META * 100) + '%';
+      if (META) $('bar').style.width = Math.min(100, (bonus ? (score - META) / (META2 - META) : score / META) * 100) + '%';
     }
-    const key = state + (fresh ? 'f' : '') + (practice ? 'p' : '') + (pracUsed ? 'u' : '') + attempt;
+    const key = state + (fresh ? 'f' : '') + (practice ? 'p' : '') + (pracUsed ? 'u' : '') + attempt + (bonus ? 'b' : '') + (offer ? 'o' : '');
     if (uiState === key) return;
     uiState = key; stage.dataset.state = state;
     stage.classList.toggle('fresh', fresh); stage.classList.toggle('practice', practice); stage.classList.toggle('pracUsed', pracUsed);
     $('pracNote').textContent = pracUsed ? 'Práctica usada' : (META ? 'No gasta intentos · una vez' : 'No cuenta para tu récord');
     $('goal').textContent = META ? 'Llega a ' + META + ' en ' + TRIES + ' intentos' + (PREMIO ? ' y gana $' + PREMIO : '') : '';
     stage.classList.toggle('reto', META > 0);
-    if (META) $('retoTxt').textContent = 'Intento ' + attempt + ' de ' + TRIES + ' · Meta ' + META;
-    if (state === 'ready') $('bestHint').textContent = META ? 'Llega a ' + META + (PREMIO ? ' y gana $' + PREMIO : '') : (best > 0 ? 'Mejor: ' + best : '');
-    if (state === 'win') { $('winTxt').textContent = '¡Felicidades!'; $('winPrize').textContent = PREMIO ? 'Ganaste $' + PREMIO : '¡Lo lograste!'; }
+    stage.classList.toggle('offer', offer);
+    if (META) $('retoTxt').textContent = bonus ? 'Doble o nada · Meta ' + META2 : 'Intento ' + attempt + ' de ' + TRIES + ' · Meta ' + META;
+    if (state === 'ready') $('bestHint').textContent = bonus ? 'Una sola vida · llega a ' + META2 + ' y gana $' + (PNUM + DOBLE) : META ? 'Llega a ' + META + (PREMIO ? ' y gana $' + PREMIO : '') : (best > 0 ? 'Mejor: ' + best : '');
+    if (state === 'win') { $('winTxt').textContent = '¡Felicidades!'; $('winPrize').textContent = bonus ? 'Ganaste $' + (PNUM + DOBLE) : PREMIO ? 'Ganaste $' + PREMIO : '¡Lo lograste!';
+      $('winSmall').textContent = offer ? '¿Te plantas o vas por más?' : 'Toca: siguiente jugador';
+      $('btnGo').firstChild.textContent = 'Voy por $' + (PNUM + DOBLE); $('btnKeep').textContent = 'Me quedo con $' + PNUM;
+      $('goNote').textContent = 'Llega a ' + META2 + ' · una sola vida · si chocas pierdes los $' + PNUM; }
     if (state === 'dead') {
       $('oScore').textContent = score;
       stage.classList.toggle('record', newBest && !META);
       const left = TRIES - attempt;
-      $('oTitle').textContent = !META ? '¡Ay, ajolote!' : left > 0 ? (left === 1 ? 'Te queda 1 intento' : 'Te quedan ' + left + ' intentos') : 'Se acabaron los intentos';
-      $('oBestLbl').textContent = META ? 'Meta' : 'Mejor'; $('oBest').textContent = META ? META : best;
-      $('again').textContent = META && left <= 0 ? 'Toca: siguiente jugador' : 'Toca para reintentar';
+      $('oTitle').textContent = !META ? '¡Ay, ajolote!' : bonus ? 'Perdiste los $' + PNUM : left > 0 ? (left === 1 ? 'Te queda 1 intento' : 'Te quedan ' + left + ' intentos') : 'Se acabaron los intentos';
+      $('oBestLbl').textContent = META ? 'Meta' : 'Mejor'; $('oBest').textContent = META ? goalNow() : best;
+      $('again').textContent = META && (bonus || left <= 0) ? 'Toca: siguiente jugador' : 'Toca para reintentar';
     }
   }
 
@@ -624,5 +639,5 @@
 
   // Sólo para pruebas en desarrollo
   window.__ajolote = { get state() { return state; }, get score() { return score; }, get y() { return y; },
-    get pillars() { return pillars; }, get attempt() { return attempt; }, get cur() { return curDir; }, get warn() { return curWarn; }, tap, play: startPlay, practice: startPractice, get inPractice() { return practice; }, get fresh() { return fresh; }, PX, get H() { return H; } };
+    get pillars() { return pillars; }, get attempt() { return attempt; }, get cur() { return curDir; }, get warn() { return curWarn; }, tap, play: startPlay, practice: startPractice, get inPractice() { return practice; }, get fresh() { return fresh; }, get bonus() { return bonus; }, get offer() { return offer; }, keep: keepPrize, go: goDouble, PX, get H() { return H; } };
 })();

@@ -85,6 +85,15 @@
   #winPrize { display: block; margin-bottom: calc(var(--u) * 6); font-size: calc(var(--u) * 30); font-weight: 800; color: #ffe08a; }
   #winCard small { font-size: calc(var(--u) * 14); font-weight: 600; opacity: .9; }
   #stage[data-state="win"] #win { opacity: 1; transform: none; }
+  #offer { top: 79.5%; }
+  #offer .btn { margin-top: calc(var(--u) * 8); }
+  #btnGo { padding: calc(var(--u) * 9) 0; font-size: calc(var(--u) * 20); font-weight: 800;
+           background: linear-gradient(135deg, rgba(255,190,60,.97), rgba(225,110,20,.95)); }
+  #btnGo small { font-size: calc(var(--u) * 11.5); font-weight: 600; }
+  #btnKeep { padding: calc(var(--u) * 11) 0; font-size: calc(var(--u) * 16); font-weight: 700;
+             background: linear-gradient(135deg, rgba(20,110,75,.95), rgba(8,60,50,.93)); }
+  #stage[data-state="win"].offer #offer { opacity: 1; transition-delay: 1.2s; }
+  #stage[data-state="win"].offer #offer .btn { pointer-events: auto; }
   /* ---------- Primera pantalla: explicación y botones ---------- */
   #intro { top: 31%; }
   #guide { width: calc(var(--u) * 304); padding: calc(var(--u) * 14) calc(var(--u) * 14) calc(var(--u) * 12); border-radius: calc(var(--u) * 28);
@@ -134,7 +143,11 @@
   <div class="ui" id="hud"><span class="glass pop2" id="score">0</span>
     <div class="glass" id="reto"><i id="bar"></i><em id="retoTxt"></em></div></div>
   <div class="ui" id="banner"><p class="glass"></p></div>
-  <div class="ui" id="win"><div class="glass" id="winCard"><h2 id="winTxt">¡Felicidades!</h2><b id="winPrize"></b><small>Toca: siguiente jugador</small></div></div>
+  <div class="ui" id="win"><div class="glass" id="winCard"><h2 id="winTxt">¡Felicidades!</h2><b id="winPrize"></b><small id="winSmall">Toca: siguiente jugador</small></div></div>
+  <div class="ui" id="offer">
+    <div class="glass btn" id="btnGo">Voy por más<small id="goNote"></small></div>
+    <div class="glass btn" id="btnKeep">Me quedo</div>
+  </div>
   <div class="ui" id="start"><h1 class="glass">AJOLOTE</h1></div>
   <div class="ui" id="intro">
     <div class="glass" id="guide">
@@ -162,6 +175,6 @@
     </div>
   </div>
 </div>
-<script src="game.js?v=8"></script>
+<script src="game.js?v=9"></script>
 </body>
 </html>
