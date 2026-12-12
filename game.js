@@ -141,9 +141,11 @@
     audio(); if (state !== 'ready' || (fresh && !pracUsed)) return; // primero la práctica
     fresh = false; practice = false; state = 'play'; pillars = []; spawn(W + 120); vy = FLAP; sfx.swim(); puff();
   }
+  const PRAC_N = 6; // corrientes de la práctica: sube, baja, sube, baja…
+  function pracLabel() { $('pracHud').firstElementChild.textContent = 'Práctica · corriente ' + (pracCount + 1) + ' de ' + PRAC_N; }
   function startPractice() {
     audio(); if (state !== 'ready' || pracUsed) return;
-    practice = true; pracCount = 0; state = 'play'; pillars = []; spawn(W + 160); vy = FLAP; curWait = 1.2; sfx.swim(); puff();
+    practice = true; pracCount = 0; pracLabel(); state = 'play'; pillars = []; spawn(W + 160); vy = FLAP; curWait = 1.2; sfx.swim(); puff();
   }
   function endPractice() {
     practice = false; pracUsed = true; flash = 0.5; reset(); banner('¡Listo! Ya puedes jugar');
@@ -222,7 +224,7 @@
       }
       else { curT += dt; curEnv = Math.sin(Math.PI * Math.min(1, curT / 1.1)); vy += curDir * 520 * curEnv * dt;
         if (curT >= 1.1) { curDir = 0; curEnv = 0; curWait = practice ? 1.2 : 1.8 + Math.random() * 2.4;
-          if (practice && ++pracCount >= 3) { endPractice(); return; } } }
+          if (practice) { if (++pracCount >= PRAC_N) { endPractice(); return; } pracLabel(); } } }
     } else { curDir = 0; curEnv = 0; curWarn = 0; }
     vy = Math.max(-520, Math.min(MAX_FALL, vy + GRAVITY * dt));
     y += vy * dt;
