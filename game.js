@@ -28,7 +28,7 @@
   // ---------- Ajustes de dificultad ----------
   const GRAVITY = 1300, FLAP = -385, MAX_FALL = 540;
   const speedAt = s => Math.min(270, 158 + s * 2.7);
-  const gapAt = s => Math.max(115, 163 - s * 1.4);
+  const gapAt = s => Math.max(128, 177 - s * 1.4);
   // Niveles: cada uno agrega una trampa nueva
   const TH = [8, 16, 24, 32];
   const LEVELS = ['', 'Nivel 2 · Rocas vivas', 'Nivel 3 · Corrientes', 'Nivel 4 · Cueva oscura', 'Nivel 5 · Sin piedad'];
