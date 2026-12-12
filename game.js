@@ -635,6 +635,7 @@
     requestAnimationFrame(frame);
   }
   document.addEventListener('visibilitychange', () => { lastTime = performance.now(); acc = 0; });
+  { const d = document.getElementById('diag'); if (d) d.textContent = ''; }
   requestAnimationFrame(t0 => { lastTime = t0; requestAnimationFrame(frame); });
 
   // Sólo para pruebas en desarrollo

@@ -138,6 +138,13 @@
 </style>
 </head>
 <body>
+<div id="diag" style="position:fixed;left:0;right:0;bottom:0;z-index:9;padding:8px 12px;font:13px system-ui,sans-serif;color:#fff;text-align:center;pointer-events:none">Cargando…</div>
+<script>
+  // Si algo falla en el teléfono, se ve escrito en pantalla en vez de quedar en blanco
+  var diag = document.getElementById('diag');
+  window.onerror = function (m, f, l) { diag.style.background = '#a01020'; diag.textContent = 'Error: ' + m + ' (' + String(f).split('/').pop() + ':' + l + ')'; };
+</script>
+<noscript><p style="color:#fff;text-align:center;font-family:sans-serif">Este juego necesita JavaScript activado.</p></noscript>
 <div id="stage" data-state="ready">
   <canvas id="c"></canvas>
   <div class="ui" id="hud"><span class="glass pop2" id="score">0</span>
@@ -175,6 +182,6 @@
     </div>
   </div>
 </div>
-<script src="game.js?v=9"></script>
+<script src="game.js?v=10"></script>
 </body>
 </html>
