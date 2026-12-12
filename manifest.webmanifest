@@ -1,0 +1,9 @@
+{
+  "name": "Ajolote",
+  "short_name": "Ajolote",
+  "start_url": ".",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#03182b",
+  "theme_color": "#062a4a"
+}

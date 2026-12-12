@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a0b3a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="robots" content="noindex, nofollow">
+<title>Ajolote</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0620; overflow: hidden; }
+  body { display: flex; justify-content: center; align-items: center;
+         -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #stage { position: relative; --u: 1px; overflow: hidden;
+           font-family: ui-rounded, "SF Pro Rounded", "SF Pro Display", -apple-system, "Google Sans", "Segoe UI Variable Display", "Segoe UI", Roboto, system-ui, sans-serif;
+           color: #fff; }
+  canvas { display: block; touch-action: none; -webkit-tap-highlight-color: transparent; }
+
+  /* ---------- Interfaz «liquid glass» ---------- */
+  .ui { position: absolute; left: 0; right: 0; pointer-events: none; display: flex; flex-direction: column;
+        align-items: center; opacity: 0; transition: opacity .25s ease, transform .35s cubic-bezier(.2,.9,.3,1.2); }
+  .glass {
+    background: linear-gradient(135deg, rgba(255,255,255,.28), rgba(255,255,255,.08) 45%, rgba(255,255,255,.16));
+    -webkit-backdrop-filter: blur(calc(var(--u) * 14)) saturate(180%) brightness(1.08);
+            backdrop-filter: blur(calc(var(--u) * 14)) saturate(180%) brightness(1.08);
+    border: calc(var(--u) * 1) solid rgba(255,255,255,.45);
+    box-shadow: inset 0 calc(var(--u) * 1.5) 0 rgba(255,255,255,.65),
+                inset 0 calc(var(--u) * -10) calc(var(--u) * 18) rgba(255,255,255,.07),
+                inset 0 0 calc(var(--u) * 22) rgba(255,255,255,.10),
+                0 calc(var(--u) * 14) calc(var(--u) * 36) rgba(0,20,45,.38);
+    text-shadow: 0 calc(var(--u) * 1) calc(var(--u) * 6) rgba(0,25,55,.45);
+  }
+  #hud { top: calc(var(--u) * 40); }
+  #hud span { min-width: calc(var(--u) * 44); padding: calc(var(--u) * 4) calc(var(--u) * 22);
+              border-radius: calc(var(--u) * 40); text-align: center;
+              font-size: calc(var(--u) * 44); font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  #start { top: 15%; }
+  #start h1 { margin: 0; padding: calc(var(--u) * 10) calc(var(--u) * 30); border-radius: calc(var(--u) * 34);
+              font-size: calc(var(--u) * 46); font-weight: 800; letter-spacing: .04em; }
+  #hint { top: 63%; }
+  #hint p { margin: 0; padding: calc(var(--u) * 11) calc(var(--u) * 26); border-radius: calc(var(--u) * 30);
+            font-size: calc(var(--u) * 19); font-weight: 600; }
+  #hint small { margin-top: calc(var(--u) * 12); font-size: calc(var(--u) * 15); font-weight: 600; opacity: .9;
+                text-shadow: 0 1px 6px rgba(0,25,55,.7); }
+  #over { top: 27%; transform: translateY(calc(var(--u) * 26)) scale(.96); }
+  #card { width: calc(var(--u) * 262); padding: calc(var(--u) * 22) 0 calc(var(--u) * 20); border-radius: calc(var(--u) * 34);
+          display: flex; flex-direction: column; align-items: center; }
+  #card h2 { margin: 0 0 calc(var(--u) * 14); font-size: calc(var(--u) * 25); font-weight: 700; }
+  #nums { display: flex; width: 100%; }
+  #nums div { flex: 1; display: flex; flex-direction: column; align-items: center; }
+  #nums div + div { border-left: calc(var(--u) * 1) solid rgba(255,255,255,.3); }
+  #nums small { font-size: calc(var(--u) * 13); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+  #nums b { font-size: calc(var(--u) * 46); font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  #record { display: none; margin-top: calc(var(--u) * 10); padding: calc(var(--u) * 4) calc(var(--u) * 14);
+            border-radius: calc(var(--u) * 20); background: rgba(120,255,214,.28);
+            border: calc(var(--u) * 1) solid rgba(170,255,228,.6); font-size: calc(var(--u) * 13); font-weight: 700; }
+  #stage.record #record { display: block; }
+  #again { margin-top: calc(var(--u) * 16); padding: calc(var(--u) * 10) calc(var(--u) * 24); border-radius: calc(var(--u) * 26);
+           font-size: calc(var(--u) * 16); font-weight: 600; }
+
+  #score { will-change: transform; }
+  #score.pop { animation: pop .28s cubic-bezier(.2,.9,.3,1.4); }
+  #score.pop2 { animation: pop2 .28s cubic-bezier(.2,.9,.3,1.4); }
+  @keyframes pop { 0% { transform: scale(1.28); } 100% { transform: scale(1); } }
+  @keyframes pop2 { 0% { transform: scale(1.28); } 100% { transform: scale(1); } }
+  /* mientras se juega, sin desenfoque: es lo más pesado para el teléfono */
+  #stage[data-state="play"] .glass { -webkit-backdrop-filter: none; backdrop-filter: none;
+    background: linear-gradient(135deg, rgba(150,120,255,.55), rgba(70,45,150,.5)); }
+  #reto { display: none; position: relative; overflow: hidden; margin-top: calc(var(--u) * 8); padding: calc(var(--u) * 5) calc(var(--u) * 16);
+          border-radius: calc(var(--u) * 20); font-size: calc(var(--u) * 13); font-weight: 600; }
+  #stage.reto #reto { display: block; }
+  #reto em { position: relative; font-style: normal; }
+  #bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(110,255,205,.45); transition: width .25s ease; }
+  #banner { top: 24%; transform: scale(.85); }
+  #banner.on { opacity: 1; transform: none; }
+  #banner p { margin: 0; padding: calc(var(--u) * 10) calc(var(--u) * 22); border-radius: calc(var(--u) * 28);
+              font-size: calc(var(--u) * 20); font-weight: 700; }
+  #win { top: 26%; transform: scale(.8); }
+  #winCard { padding: calc(var(--u) * 26) calc(var(--u) * 30); border-radius: calc(var(--u) * 36); text-align: center;
+             background: linear-gradient(135deg, rgba(255,225,120,.45), rgba(255,255,255,.12) 50%, rgba(120,255,214,.3)); }
+  #winCard h2 { margin: 0 0 calc(var(--u) * 8); font-size: calc(var(--u) * 34); font-weight: 800; }
+  #winCard small { font-size: calc(var(--u) * 14); font-weight: 600; opacity: .9; }
+  #stage[data-state="win"] #win { opacity: 1; transform: none; }
+  #stage[data-state="ready"].reto #hud, #stage[data-state="dead"] #hud { opacity: 1; }
+  #stage[data-state="ready"] #score { display: none; }
+  #stage[data-state="ready"] #start, #stage[data-state="ready"] #hint { opacity: 1; }
+  #stage[data-state="play"] #hud { opacity: 1; }
+  #stage[data-state="dead"] #over { opacity: 1; transform: none; transition-delay: .35s; }
+</style>
+</head>
+<body>
+<div id="stage" data-state="ready">
+  <canvas id="c"></canvas>
+  <div class="ui" id="hud"><span class="glass pop2" id="score">0</span>
+    <div class="glass" id="reto"><i id="bar"></i><em id="retoTxt"></em></div></div>
+  <div class="ui" id="banner"><p class="glass"></p></div>
+  <div class="ui" id="win"><div class="glass" id="winCard"><h2 id="winTxt">¡Ganaste!</h2><small>Toca: siguiente jugador</small></div></div>
+  <div class="ui" id="start"><h1 class="glass">AJOLOTE</h1></div>
+  <div class="ui" id="hint"><p class="glass">Toca para nadar</p><small id="bestHint"></small></div>
+  <div class="ui" id="over">
+    <div class="glass" id="card">
+      <h2 id="oTitle">¡Ay, ajolote!</h2>
+      <div id="nums">
+        <div><small>Puntos</small><b id="oScore">0</b></div>
+        <div><small id="oBestLbl">Mejor</small><b id="oBest">0</b></div>
+      </div>
+      <div id="record">¡Nuevo récord!</div>
+      <div class="glass" id="again">Toca para reintentar</div>
+    </div>
+  </div>
+</div>
+<script src="game.js?v=4"></script>
+</body>
+</html>
