@@ -46,7 +46,7 @@
   let bonus = false, offer = false;
   const goalNow = () => bonus ? META2 : META;
   const START = META ? 0 : Math.max(0, parseInt(Q.get('inicio') || '0', 10) || 0); // para ensayar un nivel
-  let practice = false, pracUsed = false, fresh = true, pracCount = 0; // práctica de corrientes y pantalla de explicación
+  let practice = false, pracUsed = Q.get('practica') === '0', fresh = true, pracCount = 0; // práctica de corrientes y pantalla de explicación
   const curSpeed = () => practice ? 150 : speedAt(score);
   const WARN = 1.5; // segundos de aviso antes de cada corriente
   let attempt = 1, winT = 0, dark = 0, curDir = 0, curT = 0, curWait = 3, curEnv = 0, curWarn = 0, curTick = 0, sway = 0;
@@ -138,7 +138,7 @@
 
   // ---------- Entrada ----------
   function startPlay() {
-    audio(); if (state !== 'ready') return;
+    audio(); if (state !== 'ready' || (fresh && !pracUsed)) return; // primero la práctica
     fresh = false; practice = false; state = 'play'; pillars = []; spawn(W + 120); vy = FLAP; sfx.swim(); puff();
   }
   function startPractice() {
@@ -146,9 +146,9 @@
     practice = true; pracCount = 0; state = 'play'; pillars = []; spawn(W + 160); vy = FLAP; curWait = 1.2; sfx.swim(); puff();
   }
   function endPractice() {
-    practice = false; pracUsed = META > 0; flash = 0.5; reset(); banner('Fin de la práctica');
+    practice = false; pracUsed = true; flash = 0.5; reset(); banner('¡Listo! Ya puedes jugar');
   }
-  function newPlayer() { attempt = 1; pracUsed = false; fresh = true; bonus = false; offer = false; }
+  function newPlayer() { attempt = 1; pracUsed = Q.get('practica') === '0'; fresh = true; bonus = false; offer = false; }
   function keepPrize() { if (state !== 'win' || !offer || winT < 1.2) return; audio(); offer = false; winT = 1.6; sfx.point(); }
   function goDouble() { // misma dificultad, pero arranca limpio y con calma: sin columna encima
     if (state !== 'win' || !offer || winT < 1.2) return;
@@ -183,7 +183,8 @@
     if (score > best) { best = score; try { localStorage.setItem('ajolote.best', String(best)); } catch (e) {} }
   }
   function die() {
-    if (practice) { sfx.hit(); endPractice(); return; }
+    if (practice) { // en la práctica no se pierde: se acomoda y sigue hasta sentir las 3 corrientes
+      sfx.hit(); flash = 0.4; y = H * 0.45; vy = 0; pillars = []; spawn(W + 160); banner('Otra vez'); return; }
     state = 'dead'; deadT = 0; flash = 1; shake = 0.35; vy = -220;
     sfx.hit();
     if (navigator.vibrate) navigator.vibrate(80);
@@ -214,7 +215,7 @@
 
     // corrientes: empujones hacia arriba o abajo desde el nivel 3
     if (state === 'play' && (practice || levelOf(score) >= 2)) {
-      if (curDir === 0) { curWait -= dt; if (curWait <= 0) { curDir = Math.random() < 0.5 ? -1 : 1; curT = 0; curWarn = WARN; curTick = 4; } }
+      if (curDir === 0) { curWait -= dt; if (curWait <= 0) { curDir = practice ? (pracCount % 2 ? 1 : -1) : Math.random() < 0.5 ? -1 : 1; curT = 0; curWarn = WARN; curTick = 4; } }
       else if (curWarn > 0) { // aviso con cuenta 3-2-1 antes de que empuje
         curWarn -= dt; const n = Math.ceil(curWarn / (WARN / 3));
         if (n !== curTick && n > 0) { curTick = n; beep(curDir < 0 ? 700 : 420, curDir < 0 ? 700 : 420, 0.06, 'square', 0.08); }
@@ -251,7 +252,6 @@
         p.passed = true; if (practice) continue; score++;
         (score % 10 === 0 ? sfx.ten : sfx.point)();
         const lv = levelOf(score);
-        if (lv !== levelOf(score - 1)) banner(LEVELS[lv]);
         if (META && score >= goalNow()) { win(); return; }
       }
       const top = p.gy - p.gap / 2, bot = p.gy + p.gap / 2;
@@ -540,7 +540,8 @@
     if (uiState === key) return;
     uiState = key; stage.dataset.state = state;
     stage.classList.toggle('fresh', fresh); stage.classList.toggle('practice', practice); stage.classList.toggle('pracUsed', pracUsed);
-    $('pracNote').textContent = pracUsed ? 'Práctica usada' : (META ? 'No gasta intentos · una vez' : 'No cuenta para tu récord');
+    $('pracNote').textContent = pracUsed ? 'Práctica hecha' : 'Obligatoria · no gasta intentos';
+    $('playNote').textContent = pracUsed ? '' : 'Primero haz la práctica';
     $('goal').textContent = META ? 'Llega a ' + META + ' en ' + TRIES + ' intentos' + (PREMIO ? ' y gana $' + PREMIO : '') : '';
     stage.classList.toggle('reto', META > 0);
     stage.classList.toggle('offer', offer);

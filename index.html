@@ -120,6 +120,13 @@
   #btnPrac { background: linear-gradient(135deg, rgba(20,110,75,.92), rgba(8,60,50,.9)); padding: calc(var(--u) * 9) 0; font-size: calc(var(--u) * 15); font-weight: 700; margin-top: calc(var(--u) * 9); }
   #btnPrac small { font-size: calc(var(--u) * 11); font-weight: 500; opacity: .85; }
   #stage.pracUsed #btnPrac { opacity: .45; }
+  #btnPlay small { font-size: calc(var(--u) * 11); font-weight: 600; }
+  #guide { order: -2; }
+  #stage:not(.pracUsed) #btnPrac { order: -1; padding: calc(var(--u) * 12) 0; font-size: calc(var(--u) * 19); font-weight: 800; animation: pulse 1.1s ease-in-out infinite; }
+  #stage:not(.pracUsed) #btnPlay { opacity: .4; padding: calc(var(--u) * 8) 0; font-size: calc(var(--u) * 16); }
+  #stage.pracUsed #btnPlay { animation: pulse 1.1s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.04); } }
+  #stage[data-state="play"] #reto { display: none; }
   #goal { margin-top: calc(var(--u) * 10); font-size: calc(var(--u) * 14); font-weight: 700; text-shadow: 0 1px 6px rgba(0,10,40,.8); }
   #stage[data-state="ready"].fresh #intro { opacity: 1; }
   #stage[data-state="ready"].fresh #intro .btn { pointer-events: auto; }
@@ -164,7 +171,7 @@
       <div class="row"><span class="sign down"><i></i>TE BAJA<u>3</u></span><p>El agua te va a empujar hacia abajo: <b>toca más rápido</b>.</p></div>
       <small>El número es una cuenta regresiva: 3, 2, 1… y empieza.<br>No son toques.</small>
     </div>
-    <div class="glass btn" id="btnPlay">Jugar</div>
+    <div class="glass btn" id="btnPlay">Jugar<small id="playNote"></small></div>
     <div class="glass btn" id="btnPrac">Practicar corrientes<small id="pracNote"></small></div>
     <small id="goal"></small>
   </div>
@@ -182,6 +189,6 @@
     </div>
   </div>
 </div>
-<script src="game.js?v=10"></script>
+<script src="game.js?v=11"></script>
 </body>
 </html>
