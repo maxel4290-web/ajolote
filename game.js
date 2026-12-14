@@ -7,11 +7,47 @@
   const stage = document.getElementById('stage');
   const $ = id => document.getElementById(id);
 
-  // ---------- Imágenes (si falta alguna, se usa el dibujo de respaldo) ----------
+  // ---------- Imágenes y pantalla de carga (si falta alguna, se usa el dibujo de respaldo) ----------
   const IMG = {};
-  for (const [k, src] of Object.entries({ fondo: 'assets/fondo.jpg', arena: 'assets/arena.jpg',
-    columna: 'assets/columna.png', ajolote: 'assets/ajolote.png', festejo: 'assets/festejo.png' })) {
-    const im = new Image(); im.onload = () => { IMG[k] = im; }; im.src = src;
+  const ASSETS = { fondo: 'assets/fondo.jpg', arena: 'assets/arena.jpg',
+    columna: 'assets/columna.png', ajolote: 'assets/ajolote.png', festejo: 'assets/festejo.png' };
+  const loadTotal = Object.keys(ASSETS).length;
+  let loadDone = 0, loading = true;
+  const loaderEl = $('loader'), loadBar = $('loadBar'), loadTxt = $('loadTxt');
+  function updateLoader() {
+    if (loadBar) loadBar.style.width = (loadDone / loadTotal * 100) + '%';
+    if (loadTxt) loadTxt.textContent = 'Cargando ' + loadDone + ' de ' + loadTotal;
+  }
+  function finishLoading() {
+    if (!loading) return;
+    loading = false;
+    clearTimeout(loadTimer);
+    if (loaderEl) {
+      loaderEl.classList.add('done');
+      setTimeout(() => { loaderEl.style.display = 'none'; }, 450);
+    }
+    const d = $('diag');
+    if (d && !d.style.background) { d.textContent = ''; d.style.display = 'none'; }
+  }
+  if (loaderEl) loaderEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
+  updateLoader();
+  const loadTimer = setTimeout(finishLoading, 8000);
+  for (const [k, src] of Object.entries(ASSETS)) {
+    const im = new Image();
+    let settled = false;
+    const onSettle = ok => {
+      if (settled) return;
+      settled = true;
+      // Si llega tarde (después de los 8 s), sólo se usa si no hay partida en curso:
+      // cambiar el dibujo a media partida movería lo que el jugador ve contra el choque.
+      if (ok && (loading || stage.dataset.state === 'ready')) IMG[k] = im;
+      loadDone++;
+      updateLoader();
+      if (loadDone >= loadTotal) finishLoading();
+    };
+    im.onload = () => onSettle(true);
+    im.onerror = () => onSettle(false);
+    im.src = src;
   }
 
   // ---------- Medidas (unidades lógicas: 360 de ancho) ----------
@@ -138,12 +174,14 @@
 
   // ---------- Entrada ----------
   function startPlay() {
+    if (loading) return;
     audio(); if (state !== 'ready' || (fresh && !pracUsed)) return; // primero la práctica
     fresh = false; practice = false; state = 'play'; pillars = []; spawn(W + 120); vy = FLAP; sfx.swim(); puff();
   }
   const PRAC_N = 6; // corrientes de la práctica: sube, baja, sube, baja…
   function pracLabel() { $('pracHud').firstElementChild.textContent = 'Práctica · corriente ' + (pracCount + 1) + ' de ' + PRAC_N; }
   function startPractice() {
+    if (loading) return;
     audio(); if (state !== 'ready' || pracUsed) return;
     practice = true; pracCount = 0; pracLabel(); state = 'play'; pillars = []; spawn(W + 160); vy = FLAP; curWait = 1.2; sfx.swim(); puff();
   }
@@ -157,6 +195,7 @@
     audio(); offer = false; bonus = true; reset(); score = META; flash = 0.4; sfx.ten();
   }
   function tap() {
+    if (loading) return;
     audio();
     if (state === 'ready') { if (!fresh) startPlay(); }   // en la primera pantalla se empieza con los botones
     else if (state === 'play') { vy = FLAP; sfx.swim(); puff(); }
@@ -167,6 +206,7 @@
     $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); });
   cv.addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
   window.addEventListener('keydown', e => {
+    if (loading) return;
     if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); if (!e.repeat) { if (state === 'ready' && fresh) startPlay(); else tap(); } }
   });
   document.addEventListener('contextmenu', e => e.preventDefault());
@@ -638,7 +678,6 @@
     requestAnimationFrame(frame);
   }
   document.addEventListener('visibilitychange', () => { lastTime = performance.now(); acc = 0; });
-  { const d = document.getElementById('diag'); if (d) d.textContent = ''; }
   requestAnimationFrame(t0 => { lastTime = t0; requestAnimationFrame(frame); });
 
   // Sólo para pruebas en desarrollo
